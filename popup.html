@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Avito API Proxy</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+    
+    body {
+      width: 400px;
+      min-height: 500px;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: #f5f5f5;
+    }
+    
+    .container {
+      padding: 20px;
+    }
+    
+    .header {
+      background: linear-gradient(135deg, #00a046 0%, #00c853 100%);
+      color: white;
+      padding: 20px;
+      text-align: center;
+      margin: -20px -20px 20px -20px;
+    }
+    
+    .header h1 {
+      font-size: 18px;
+      font-weight: 600;
+    }
+    
+    .status {
+      background: white;
+      border-radius: 8px;
+      padding: 15px;
+      margin-bottom: 15px;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+    }
+    
+    .status-indicator {
+      display: inline-block;
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      margin-right: 8px;
+    }
+    
+    .status-indicator.connected {
+      background: #4caf50;
+      box-shadow: 0 0 8px #4caf50;
+    }
+    
+    .status-indicator.disconnected {
+      background: #f44336;
+    }
+    
+    .form-group {
+      margin-bottom: 15px;
+    }
+    
+    label {
+      display: block;
+      margin-bottom: 5px;
+      font-size: 14px;
+      font-weight: 500;
+      color: #333;
+    }
+    
+    input {
+      width: 100%;
+      padding: 10px;
+      border: 1px solid #ddd;
+      border-radius: 4px;
+      font-size: 14px;
+    }
+    
+    input:focus {
+      outline: none;
+      border-color: #00a046;
+    }
+    
+    button {
+      width: 100%;
+      padding: 12px;
+      background: #00a046;
+      color: white;
+      border: none;
+      border-radius: 4px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.3s;
+    }
+    
+    button:hover {
+      background: #008638;
+    }
+    
+    button:disabled {
+      background: #ccc;
+      cursor: not-allowed;
+    }
+    
+    .btn-secondary {
+      background: #6c757d;
+      margin-top: 10px;
+    }
+    
+    .btn-secondary:hover {
+      background: #5a6268;
+    }
+    
+    .info-box {
+      background: #e3f2fd;
+      border-left: 4px solid #2196f3;
+      padding: 12px;
+      margin: 15px 0;
+      border-radius: 4px;
+      font-size: 13px;
+    }
+    
+    .api-key-box {
+      background: #f5f5f5;
+      border: 1px solid #ddd;
+      border-radius: 4px;
+      padding: 10px;
+      margin-top: 10px;
+      font-family: monospace;
+      font-size: 12px;
+      word-break: break-all;
+    }
+    
+    .hidden {
+      display: none;
+    }
+    
+    .error {
+      color: #f44336;
+      font-size: 12px;
+      margin-top: 5px;
+    }
+    
+    .success {
+      color: #4caf50;
+      font-size: 12px;
+      margin-top: 5px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <h1>🚀 Avito API Proxy</h1>
+    </div>
+    
+    <!-- Status Section -->
+    <div class="status">
+      <div id="statusText">
+        <span class="status-indicator disconnected" id="statusIndicator"></span>
+        <span id="statusMessage">Проверка подключения...</span>
+      </div>
+    </div>
+    
+    <!-- Login Form -->
+    <div id="loginSection">
+      <div class="form-group">
+        <label for="username">Логин (телефон/email):</label>
+        <input type="text" id="username" placeholder="+7XXXXXXXXXX или email">
+      </div>
+      
+      <div class="form-group">
+        <label for="password">Пароль:</label>
+        <input type="password" id="password" placeholder="Введите пароль">
+      </div>
+      
+      <button id="loginBtn">Войти в Avito</button>
+      <div id="loginError" class="error hidden"></div>
+      <div id="loginSuccess" class="success hidden"></div>
+    </div>
+    
+    <!-- Authenticated Section -->
+    <div id="authenticatedSection" class="hidden">
+      <div class="info-box">
+        ✅ Вы авторизованы в Avito<br>
+        Сессия активна и отслеживается
+      </div>
+      
+      <div class="form-group">
+        <label>CSRF Token:</label>
+        <div class="api-key-box" id="csrfToken">Загрузка...</div>
+      </div>
+      
+      <div class="form-group">
+        <label>User ID:</label>
+        <div class="api-key-box" id="userId">Загрузка...</div>
+      </div>
+      
+      <button id="generateApiKeyBtn" class="btn-secondary">Сгенерировать API ключ</button>
+      
+      <div id="apiKeySection" class="hidden" style="margin-top: 15px;">
+        <label>Ваш API ключ:</label>
+        <div class="api-key-box" id="apiKeyDisplay"></div>
+        <div class="info-box" style="margin-top: 10px; font-size: 12px;">
+          Используйте этот ключ для доступа к данным Avito через внешние сервисы
+        </div>
+      </div>
+      
+      <button id="refreshBtn" class="btn-secondary" style="margin-top: 10px;">Обновить сессию</button>
+    </div>
+    
+    <!-- Savvy AI Settings -->
+    <div style="margin-top: 20px; padding-top: 20px; border-top: 1px solid #ddd;">
+      <h3 style="font-size: 14px; margin-bottom: 10px;">Настройки Savvy AI</h3>
+      <div class="info-box" style="font-size: 12px; margin-bottom: 15px;">
+        📖 <a href="https://docs.suvvy.ai/ru/kanaly/personalnyi-kanal-api" target="_blank" style="color: #2196f3;">Инструкция по подключению</a><br>
+        Получите токен в разделе "Персональный канал (API)" в настройках бота Savvy
+      </div>
+      <div class="form-group">
+        <label for="savvyToken">Токен персонального канала:</label>
+        <input type="password" id="savvyToken" placeholder="Токен от персонального канала Savvy AI">
+        <div style="font-size: 11px; color: #666; margin-top: 5px;">
+          ⚠️ Сохраните токен, он показывается только один раз!
+        </div>
+      </div>
+      <div class="form-group">
+        <label for="savvyWebhookUrl">URL вашего вебхука (обязательно для получения ответов):</label>
+        <input type="text" id="savvyWebhookUrl" placeholder="https://your-server.com/webhook/savvy">
+        <div style="font-size: 11px; color: #666; margin-top: 5px;">
+          ⚠️ Этот URL нужно указать в настройках Savvy AI (раздел "Персональный канал")<br>
+          Вебхук должен быть доступен из интернета и принимать POST запросы от Savvy AI
+        </div>
+      </div>
+      <div class="info-box" style="font-size: 12px; margin-top: 10px;">
+        💡 <strong>Как создать вебхук:</strong><br>
+        • Используйте сервис типа <a href="https://webhook.site" target="_blank" style="color: #2196f3;">webhook.site</a> для тестирования<br>
+        • Или создайте простой сервер (Node.js, Python, PHP)<br>
+        • Или используйте облачный сервис (Vercel, Heroku, Railway)
+      </div>
+      <div class="form-group">
+        <label for="savvySecret">Секретное слово (опционально):</label>
+        <input type="password" id="savvySecret" placeholder="Секретное слово для проверки запросов">
+        <div style="font-size: 11px; color: #666; margin-top: 5px;">
+          Слово, которое Savvy будет передавать в запросах для проверки подлинности
+        </div>
+      </div>
+      <button id="saveSavvyBtn" class="btn-secondary">Сохранить настройки</button>
+      <div id="savvySaveStatus" style="margin-top: 10px; font-size: 12px;"></div>
+    </div>
+  </div>
+  
+  <script src="popup.js"></script>
+</body>
+</html>

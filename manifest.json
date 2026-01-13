@@ -1,0 +1,41 @@
+{
+  "manifest_version": 3,
+  "name": "Avito API Proxy & AI Assistant",
+  "description": "Авторизация в Avito, управление сессией, проксирование данных в сторонние сервисы (Savvy AI)",
+  "version": "1.0.0",
+  "permissions": [
+    "cookies",
+    "storage",
+    "webRequest",
+    "tabs",
+    "scripting"
+  ],
+  "host_permissions": [
+    "https://www.avito.ru/*",
+    "https://*.avito.ru/*",
+    "https://api.suvvy.ai/*",
+    "https://*.suvvy.ai/*",
+    "https://api.savvy.ai/*",
+    "https://*.savvy.ai/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://www.avito.ru/*",
+        "https://*.avito.ru/*"
+      ],
+      "js": [
+        "content.js"
+      ],
+      "run_at": "document_idle",
+      "all_frames": false
+    }
+  ],
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Avito API Proxy"
+  }
+}
