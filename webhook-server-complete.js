@@ -22,7 +22,8 @@ app.use(cors()); // Разрешаем запросы от расширения 
 app.use(express.json());
 
 // Секретное слово для проверки запросов от Savvy AI
-const WEBHOOK_SECRET = process.env.WEBHOOK_SECRET || 'your-secret-word';
+// Если не установлено, проверка секрета отключена
+const WEBHOOK_SECRET = process.env.WEBHOOK_SECRET || null;
 
 // Очистка старых ответов (каждый час)
 setInterval(() => {
@@ -38,10 +39,17 @@ setInterval(() => {
  * Валидация секретного слова
  */
 function validateSecret(req) {
+  // Если секрет не настроен, пропускаем проверку
+  if (!WEBHOOK_SECRET) {
+    return true;
+  }
+  
   const secret = req.headers['x-webhook-secret'] || 
+                req.headers['x-secret'] ||
                 req.body.secret || 
                 req.query.secret;
-  return !WEBHOOK_SECRET || secret === WEBHOOK_SECRET;
+  
+  return secret === WEBHOOK_SECRET;
 }
 
 /**
@@ -51,12 +59,36 @@ function validateSecret(req) {
 app.post('/webhook/savvy', async (req, res) => {
   try {
     console.log('[Webhook] Received request from Savvy AI');
+    console.log('[Webhook] Method:', req.method);
+    console.log('[Webhook] Path:', req.path);
+    console.log('[Webhook] Headers:', JSON.stringify(req.headers, null, 2));
     console.log('[Webhook] Body:', JSON.stringify(req.body, null, 2));
     
-    // Проверка секретного слова
-    if (!validateSecret(req)) {
-      console.warn('[Webhook] Invalid secret, rejecting request');
-      return res.status(401).json({ error: 'Invalid secret' });
+    // Обработка тестового запроса (проверяем ДО проверки секрета)
+    const isTestRequest = req.body.type === 'test_request' || 
+                         req.body.event_type === 'test_request' || 
+                         req.body.source === 'test' ||
+                         req.path.includes('test');
+    
+    if (isTestRequest) {
+      console.log('[Webhook] ✅ Test request received');
+      return res.status(200).json({ 
+        status: 'ok', 
+        message: 'Webhook is working correctly',
+        timestamp: Date.now(),
+        test: true
+      });
+    }
+    
+    // Проверка секретного слова (только для реальных запросов, не тестовых)
+    // Если секрет не настроен (по умолчанию 'your-secret-word'), пропускаем проверку
+    if (WEBHOOK_SECRET && WEBHOOK_SECRET !== 'your-secret-word') {
+      if (!validateSecret(req)) {
+        console.warn('[Webhook] Invalid secret, rejecting request');
+        return res.status(401).json({ error: 'Invalid secret' });
+      }
+    } else {
+      console.log('[Webhook] Secret not configured, skipping validation');
     }
     
     const {
@@ -77,16 +109,6 @@ app.post('/webhook/savvy', async (req, res) => {
     if (!api_version || !message_id || !chat_id) {
       console.error('[Webhook] Missing required fields');
       return res.status(400).json({ error: 'Missing required fields: api_version, message_id, chat_id' });
-    }
-    
-    // Обработка тестового запроса
-    if (req.body.type === 'test_request' || source === 'test') {
-      console.log('[Webhook] ✅ Test request received and validated');
-      return res.status(200).json({ 
-        status: 'ok', 
-        message: 'Webhook is working correctly',
-        timestamp: Date.now()
-      });
     }
     
     // Это ответ от Savvy AI на наше сообщение
@@ -271,6 +293,8 @@ app.get('/', (req, res) => {
   res.status(200).json({
     name: 'Savvy AI Webhook Server',
     version: '1.0.0',
+    status: 'running',
+    port: PORT,
     endpoints: {
       webhook: 'POST /webhook/savvy',
       getResponse: 'GET /api/responses/:messageId',
@@ -282,6 +306,24 @@ app.get('/', (req, res) => {
     storage: {
       size: responsesStorage.size,
       maxAge: MAX_STORAGE_AGE
+    },
+    timestamp: Date.now()
+  });
+});
+
+/**
+ * Обработка всех несуществующих маршрутов (для отладки)
+ */
+app.use((req, res) => {
+  console.log('[Server] 404 - Route not found:', req.method, req.path);
+  res.status(404).json({
+    error: 'Route not found',
+    method: req.method,
+    path: req.path,
+    availableEndpoints: {
+      webhook: 'POST /webhook/savvy',
+      health: 'GET /health',
+      api: 'GET /api/responses/:messageId'
     }
   });
 });
